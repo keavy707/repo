@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <title>mindsweep. | Profile</title>
+    <link rel="stylesheet" href="../scr/style.css" />
+</head>
+
+<body class="profile-page">
+    <nav class="topbar">
+    <div class="brand" style="font-size: 26px;">mindsweep.</div>
+    <div class="nav-links" style="font-family: 'Helvetica Neue'; font-size: 14px;">
+        <a href="../index.html">Home</a>
+        <button id="logoutBtn" class="btn-ghost" style="font-family: 'Helvetica Neue';">Logout</button>
+    </div>
+    </nav>
+
+    <main class="layout single-col">
+        <section class="card profile-card">
+            <div class="profile-header">
+                <div id="avatar" class="avatar-large"></div>
+                <div>
+                    <h2 id="displayName"></h2>
+                    <p class="muted" id="displayEmail"></p>
+                    
+                    <p id="displayBio" class="muted"></p> 
+                    
+                </div>
+            </div>
+    
+            <form id="profileForm">
+                <div style="padding: 10px;">
+                <label>
+                    Display name <input type="text" id="profileName" class="display-textarea"/>
+                </label>
+                </div>
+                <div style="padding: 10px;">
+                <label>
+                    Bio <textarea id="profileBio" maxlength="160" placeholder="Add bio" class="bio-textarea"></textarea>
+                </label>
+                </div>
+                <div class="row">
+                    <button type="submit" class="btn-primary">Save</button>
+                    <button id="deleteAccountBtn" type="button" class="btn-danger">Delete account</button>
+                </div>
+                <p id="profileMsg" class="muted"></p>
+            </form>
+        </section>
+    
+        <section class="card my-posts">
+            <h3>My posts</h3>
+            <div id="myPosts"></div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="../scr/utils.js"></script>
+    <script src="../scr/api.js"></script>
+    <script>
+        // We wrap the entire execution in an async IIFE to use 'await'
+        (async function() {
+            let user;
+            
+            // 1. AUTHENTICATION: Replacing auth.requireAuth() with async api.getCurrentUser()
+            try {
+                user = await api.getCurrentUser();
+                if (!user) {
+                    location.href = '../pages/login.html';
+                    return; // Stop execution
+                }
+            } catch (e) {
+                location.href = '../pages/login.html';
+                return;
+            }
+
+            // 2. FILL PROFILE UI (This part remains synchronous)
+            document.getElementById('displayName').textContent = user.name;
+            document.getElementById('displayEmail').textContent = user.email;
+            document.getElementById('avatar').innerHTML = utils.avatarHTML(user.name, 64);
+
+            document.getElementById('displayBio').textContent = user.bio || 'No bio yet';
+            document.getElementById('profileName').value = user.name;
+            document.getElementById('profileBio').value = user.bio || '';
+
+
+            // 3. PROFILE UPDATE: Replacing synchronous auth.updateProfile()
+            document.getElementById('profileForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                const newName = document.getElementById('profileName').value.trim();
+                const newBio = document.getElementById('profileBio').value.trim();
+                
+                // ASYNC API CALL
+                const res = await api.updateProfile({ name: newName, bio: newBio });
+
+                if (res.ok) {
+                    document.getElementById('profileMsg').textContent = 'Profile saved.';
+                    // Update local UI only after successful API call
+                    user = await api.getCurrentUser();
+
+                    // 2. UPDATE UI USING FRESH DATA FROM 'user' OBJECT
+                    document.getElementById('displayName').textContent = user.name;
+                    document.getElementById('displayEmail').textContent = user.email; // Best practice: refresh email too
+                    document.getElementById('avatar').innerHTML = utils.avatarHTML(user.name, 64);
+                    document.getElementById('displayBio').textContent = user.bio || 'No bio yet';
+
+                    // Update the form inputs themselves too, just in case (optional, but clean)
+                    document.getElementById('profileName').value = user.name;
+                    document.getElementById('profileBio').value = user.bio || '';
+                    // Refresh posts (in case name changed, this calls the API again)
+                    renderMyPosts(); 
+                } else {
+                    document.getElementById('profileMsg').textContent = res.error || 'Profile save failed.';
+                }
+            });
+
+            // 4. DELETE ACCOUNT: Replacing synchronous auth.deleteAccount()
+            document.getElementById('deleteAccountBtn').addEventListener('click', async () => {
+                if (!confirm('Delete your account and all your posts? This cannot be undone.')) return;
+                
+                // ASYNC API CALL
+                const res = await api.deleteAccount();
+                
+                if (res.ok) {
+                    location.href = '../pages/login.html'; // Redirect upon successful deletion
+                } else {
+                    alert(res.error || "Account deletion failed.");
+                }
+            });
+
+            // 5. LOGOUT: Replacing synchronous auth.logout()
+            document.getElementById('logoutBtn').addEventListener('click', () => {
+                api.logout(); // This remains synchronous as it only clears localStorage
+                location.href = '../pages/login.html';
+            });
+
+            // 6. RENDER POSTS: Replacing store.getPosts()
+            // This function must now be async as it calls the API
+            window.renderMyPosts = async function renderMyPosts() {
+                // Fetch ALL posts from the backend
+                const allPosts = await api.getFeed(); 
+                
+                // Filter locally for the current user's posts
+                const posts = allPosts.filter(p => p.author_email === user.email);
+
+                const container = document.getElementById('myPosts');
+                container.innerHTML = '';
+                if (!posts.length) {
+                    container.innerHTML = '<div class="muted">No posts yet.</div>';
+                    return;
+                }
+
+                posts.forEach(p => {
+                    const el = document.createElement('div');
+                    el.className = 'post card'; // Added 'card' class for style consistency
+                    el.innerHTML = `
+                        <div class="post-header">
+                            <div class="avatar-sm">${utils.avatarHTML(user.name, 28)}</div>
+                            <div>
+                                <div class="post-author">${user.name}</div>
+                                <div class="muted small">${utils.timeAgo(p.created_at)}</div>
+                            </div>
+                        </div>
+                        <div class="post-body">${utils.escapeHtml(p.content)}</div>
+                    `;
+                    container.appendChild(el);
+                });
+            }
+
+            // Initial render
+            renderMyPosts();
+        })();
+    </script>
+</body>
+</body>
+</html>

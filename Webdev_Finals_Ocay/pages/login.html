@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>MindSweep | Login</title>
+  <link rel="stylesheet" href="../scr/style.css" />
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <h1 class="brand-title" style="text-align: center;">mindsweep.</h1>
+    <h2 style="color: #7c9cff;"> Login</h2>
+    <form id="loginForm">
+      <label style="color: #7c9cff;">
+        Email
+        <input type="email" id="loginEmail" required />
+      </label>
+      <label style="color: #7c9cff;">
+        Password
+        <input type="password" id="loginPassword" required />
+      </label>
+      <div class="row">
+        <button type="submit" class="btn-primary">Login</button>
+        <a href="signup.html" class="btn-ghost" style="color: #7c9cff;">Sign up</a>
+      </div>
+      <p id="loginError" class="error"></p>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="../scr/utils.js"></script>
+  <script src="../scr/api.js"></script>
+  <script>
+    // 1. PROTECTION CHECK: Must be async API call
+    (async function() {
+      // Check for local session key first (simple check)
+      if (localStorage.getItem('mindsweep_session_v1')) {
+          const user = await api.getCurrentUser(); // Validate against backend
+          if (user) {
+              location.href = "../index.html";
+              return;
+          }
+      }
+
+      // 2. LOGIN LOGIC: Must be async and use api.login()
+      document.getElementById('loginForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+
+        const res = await api.login(email, password); // ASYNC API CALL
+
+        if (res.ok) {
+          location.href = "../index.html";
+        } else {
+          document.getElementById('loginError').textContent = res.error;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

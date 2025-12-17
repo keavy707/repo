@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>MindSweep | Sign up</title>
+  <link rel="stylesheet" href="../scr/style.css" />
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <h1 class="brand-title" style=" text-align: center;">mindsweep.</h1>
+    <h2 style="color: #7c9cff;">Create account</h2>
+    <form id="signupForm">
+      <label style="color: #7c9cff;">
+        Display name
+        <input type="text" id="signupName" required />
+      </label>
+      <label style="color: #7c9cff;">
+        Email
+        <input type="email" id="signupEmail" required />
+      </label>
+      <label style="color: #7c9cff;">
+        Password
+        <input type="password" id="signupPassword" minlength="4" required />
+      </label>
+
+      <div class="row">
+        <button type="submit" class="btn-primary">Sign up</button>
+        <a href="login.html" class="btn-ghost" style="color: #7c9cff;">Already have an account?</a>
+      </div>
+      <p id="signupError" class="error"></p>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="../scr/utils.js"></script>
+  <script src="../scr/api.js"></script>
+  <script>
+    // 1. PROTECTION CHECK: Must be async API call
+    (async function() {
+      // Check for local session key first (simple check)
+      if (localStorage.getItem('mindsweep_session_v1')) {
+          const user = await api.getCurrentUser(); // Validate against backend
+          if (user) {
+              location.href = "../index.html";
+              return;
+          }
+      }
+
+      // 2. SIGNUP LOGIC: Must be async and use api.signup()
+      document.getElementById('signupForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const name = document.getElementById('signupName').value.trim();
+        const email = document.getElementById('signupEmail').value.trim();
+        const password = document.getElementById('signupPassword').value;
+
+        const res = await api.signup({ name, email, password }); // ASYNC API CALL
+
+        if (res.ok) {
+          location.href = "../index.html";
+        } else {
+          document.getElementById('signupError').textContent = res.error;
+        }
+      });
+    })();
+  </script>
+</body>
+</body>
+</html>
